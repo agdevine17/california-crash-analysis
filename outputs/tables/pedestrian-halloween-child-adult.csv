@@ -1,0 +1,5 @@
+halloween,age_category,n_pedestrians,percentage,n_days,avg_daily_pedestrians
+FALSE,18 and older,10938,83.58551123337918,300,36.46
+FALSE,Under 18,2148,16.414488766620817,300,7.16
+TRUE,18 and older,474,75.96153846153847,10,47.4
+TRUE,Under 18,150,24.03846153846154,10,15
