@@ -499,3 +499,113 @@ write_csv(
   pedestrian_halloween,
   "outputs/tables/pedestrian-halloween-crashes-comparison.csv"
 )
+
+# Halloween vs. matching weekdays throughout the entire year
+
+yearly_weekdays <- crashes |>
+  filter(
+    !is.na(crash_date),
+    year >= 2016,
+    year <= 2025
+  ) |>
+  count(crash_date, name = "n_crashes") |>
+  complete(
+    crash_date = seq(
+      as.Date("2016-01-01"),
+      as.Date("2025-12-31"),
+      by = "day"
+    ),
+    fill = list(n_crashes = 0)
+  ) |>
+  mutate(
+    year = year(crash_date),
+    weekday = wday(
+      crash_date,
+      label = TRUE,
+      abbr = TRUE
+    ),
+    halloween = month(crash_date) == 10 &
+      day(crash_date) == 31
+  )
+
+halloween_yearly_weekdays <- yearly_weekdays |>
+  filter(halloween) |>
+  select(
+    year,
+    halloween_weekday = weekday,
+    halloween_crashes = n_crashes
+  )
+
+print(halloween_yearly_weekdays, n = Inf)
+
+halloween_yearly_weekday_comparison <- yearly_weekdays |>
+  left_join(
+    halloween_yearly_weekdays,
+    by = "year"
+  ) |>
+  filter(
+    weekday == halloween_weekday,
+    !halloween
+  ) |>
+  group_by(
+    year,
+    halloween_weekday,
+    halloween_crashes
+  ) |>
+  summarise(
+    comparison_days = n(),
+    comparison_avg = mean(n_crashes),
+    .groups = "drop"
+  ) |>
+  mutate(
+    percent_difference = 100 *
+      (halloween_crashes - comparison_avg) /
+      comparison_avg
+  )
+
+print(
+  halloween_yearly_weekday_comparison,
+  n = Inf,
+  width = Inf
+)
+
+# Plot Halloween vs. comparable weekdays throughout the year
+
+p5 <- ggplot(
+  halloween_yearly_weekday_comparison,
+  aes(
+    x = factor(year),
+    y = percent_difference,
+    fill = percent_difference > 0
+  )
+) +
+  geom_col() +
+  geom_hline(
+    yintercept = 0,
+    linetype = "dashed"
+  ) +
+  scale_fill_manual(
+    values = c(
+      "FALSE" = "steelblue",
+      "TRUE" = "darkorange"
+    ),
+    guide = "none"
+  ) +
+  labs(
+    title = "Halloween Crash Counts vs. Comparable Weekdays",
+    subtitle = "Full-year weekday comparison, 2016-2025",
+    x = "Year",
+    y = "Percentage Difference (%)",
+    caption = "Source: California Highway Patrol CCRS"
+  ) +
+  theme_minimal(base_size = 12)
+
+print(p5)
+
+ggsave(
+  "outputs/halloween-yearly-weekday-comparison.png",
+  plot = p5,
+  width = 10,
+  height = 6,
+  dpi = 300
+)
