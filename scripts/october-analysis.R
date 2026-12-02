@@ -609,3 +609,37 @@ ggsave(
   height = 6,
   dpi = 300
 )
+
+write_csv(
+  halloween_yearly_weekday_comparison,
+  "outputs/tables/halloween-yearly-weekday-comparison.csv"
+)
+
+# Compare Halloween with other October dates by year
+
+pedestrian_halloween_by_year <- pedestrian_daily |>
+  group_by(year, halloween) |>
+  summarise(
+    pedestrian_crashes = sum(n_crashes),
+    n_days = n(),
+    avg_daily_crashes = mean(n_crashes),
+    .groups = "drop"
+  ) |>
+  mutate(
+    period = if_else(
+      halloween,
+      "Halloween",
+      "Other October Days"
+    )
+  )
+
+print(
+  pedestrian_halloween_by_year,
+  n = Inf,
+  width = Inf
+)
+
+write_csv(
+  pedestrian_halloween_by_year,
+  "outputs/tables/pedestrian-halloween-by-year.csv"
+)
