@@ -214,3 +214,124 @@ write_csv(
   halloween_child_adult,
   "outputs/tables/pedestrian-halloween-child-adult.csv"
 )
+
+# Create daily pedestrian counts for every age group
+
+october_age_daily <- pedestrians_known_age |>
+  filter(october) |>
+  count(
+    crash_date,
+    age_group,
+    name = "n_pedestrians"
+  ) |>
+  complete(
+    crash_date = seq(
+      as.Date("2016-10-01"),
+      as.Date("2025-10-31"),
+      by = "day"
+    ),
+    age_group,
+    fill = list(n_pedestrians = 0)
+  ) |>
+  filter(month(crash_date) == 10) |>
+  mutate(
+    year = year(crash_date),
+    weekday = wday(
+      crash_date,
+      label = TRUE,
+      abbr = TRUE
+    ),
+    halloween = day(crash_date) == 31
+  )
+
+cat(
+  "Daily age group observations:",
+  nrow(october_age_daily), "\n"
+)
+# Identify Halloween weekday and count for each year
+
+halloween_age_weekdays <- october_age_daily |>
+  filter(halloween) |>
+  select(
+    year,
+    age_group,
+    halloween_weekday = weekday,
+    halloween_count = n_pedestrians
+  )
+# Compare Halloween with matching weekdays in October
+
+halloween_age_weekday_comparison <- october_age_daily |>
+  inner_join(
+    halloween_age_weekdays,
+    by = c("year", "age_group"),
+    relationship = "many-to-one"
+  ) |>
+  filter(
+    weekday == halloween_weekday,
+    !halloween
+  ) |>
+  group_by(
+    year,
+    age_group,
+    halloween_weekday,
+    halloween_count
+  ) |>
+  summarise(
+    comparison_days = n(),
+    comparison_avg = mean(n_pedestrians),
+    .groups = "drop"
+  ) |>
+  mutate(
+    absolute_difference =
+      halloween_count - comparison_avg,
+    percent_difference = if_else(
+      comparison_avg > 0,
+      100 * absolute_difference / comparison_avg,
+      NA_real_
+    )
+  )
+
+print(
+  halloween_age_weekday_comparison,
+  n = Inf,
+  width = Inf
+)
+# Summarize weekday-adjusted comparisons across years
+
+halloween_age_weekday_summary <-
+  halloween_age_weekday_comparison |>
+  group_by(age_group) |>
+  summarise(
+    years = n(),
+    avg_halloween = mean(halloween_count),
+    avg_comparison = mean(comparison_avg),
+    years_halloween_higher = sum(
+      halloween_count > comparison_avg
+    ),
+    .groups = "drop"
+  ) |>
+  mutate(
+    absolute_difference =
+      avg_halloween - avg_comparison,
+    percent_difference = if_else(
+      avg_comparison > 0,
+      100 * absolute_difference / avg_comparison,
+      NA_real_
+    )
+  )
+
+print(
+  halloween_age_weekday_summary,
+  n = Inf,
+  width = Inf
+)
+
+write_csv(
+  halloween_age_weekday_comparison,
+  "outputs/tables/pedestrian-halloween-age-weekday-by-year.csv"
+)
+
+write_csv(
+  halloween_age_weekday_summary,
+  "outputs/tables/pedestrian-halloween-age-weekday-summary.csv"
+)
