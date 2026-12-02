@@ -643,3 +643,65 @@ write_csv(
   pedestrian_halloween_by_year,
   "outputs/tables/pedestrian-halloween-by-year.csv"
 )
+
+# Halloween vs. other October dates by year
+
+pedestrian_halloween_by_year <- read_csv(
+  "outputs/tables/pedestrian-halloween-by-year.csv",
+  show_col_types = FALSE
+) |>
+  mutate(
+    period = factor(
+      period,
+      levels = c("Other October Days", "Halloween")
+    )
+  )
+
+p11 <- ggplot(
+  pedestrian_halloween_by_year,
+  aes(
+    x = factor(year),
+    y = avg_daily_crashes,
+    fill = period
+  )
+) +
+  geom_col(
+    position = position_dodge(width = 0.85),
+    width = 0.8
+  ) +
+  geom_text(
+    aes(label = sprintf("%.1f", avg_daily_crashes)),
+    position = position_dodge(width = 0.85),
+    vjust = -0.5,
+    size = 3
+  ) +
+  scale_fill_manual(
+    values = c(
+      "Other October Days" = "steelblue",
+      "Halloween" = "darkorange"
+    ),
+    name = NULL
+  ) +
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.12))
+  ) +
+  labs(
+    title = "Average Daily Pedestrian-Involved Crashes by Year",
+    subtitle = "Halloween vs. Other October Dates, 2016-2025",
+    x = "Year",
+    y = "Average Number of Crashes per Day",
+    caption = "Source: California Highway Patrol CCRS"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    panel.grid.major.x = element_blank(),
+    legend.position = "top"
+  )
+
+ggsave(
+  "outputs/pedestrian-halloween-by-year.png",
+  plot = p11,
+  width = 12,
+  height = 6,
+  dpi = 300
+)
