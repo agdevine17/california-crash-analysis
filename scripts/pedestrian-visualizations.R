@@ -304,3 +304,186 @@ ggsave(
   height = 6,
   dpi = 300
 )
+
+
+monthly_severity <- read_csv(
+  "outputs/tables/pedestrian-severity-monthly.csv",
+  show_col_types = FALSE
+) |>
+  mutate(
+    month_name = factor(
+      month.abb[month],
+      levels = month.abb
+    )
+  )
+
+yearly_severity <- read_csv(
+  "outputs/tables/pedestrian-severity-yearly.csv",
+  show_col_types = FALSE
+)
+
+# Monthly fatal crash counts
+
+p6 <- ggplot(
+  monthly_severity,
+  aes(
+    x = month_name,
+    y = fatal_crashes,
+    fill = month == 10
+  )
+) +
+  geom_col(width = 0.8) +
+  scale_fill_manual(
+    values = c(
+      "FALSE" = "steelblue",
+      "TRUE" = "darkorange"
+    ),
+    guide = "none"
+  ) +
+  scale_y_continuous(
+    labels = comma,
+    expand = expansion(mult = c(0, 0.05))
+  ) +
+  labs(
+    title = "Fatal Pedestrian-Involved Crashes by Month",
+    subtitle = "California, 2016-2025",
+    x = "Month",
+    y = "Number of Fatal Crashes",
+    caption = "Source: California Highway Patrol CCRS"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    panel.grid.major.x = element_blank()
+  )
+
+ggsave(
+  "outputs/pedestrian-fatal-crashes-monthly.png",
+  plot = p6,
+  width = 10,
+  height = 6,
+  dpi = 300
+)
+
+# Monthly fatal crash percentages
+
+p7 <- ggplot(
+  monthly_severity,
+  aes(
+    x = month_name,
+    y = fatal_percentage,
+    fill = month == 10
+  )
+) +
+  geom_col(width = 0.8) +
+  scale_fill_manual(
+    values = c(
+      "FALSE" = "steelblue",
+      "TRUE" = "darkorange"
+    ),
+    guide = "none"
+  ) +
+  scale_y_continuous(
+    labels = label_number(suffix = "%"),
+    expand = expansion(mult = c(0, 0.05))
+  ) +
+  labs(
+    title = "Percentage of Pedestrian-Involved Crashes That Were Fatal",
+    subtitle = "California, 2016-2025",
+    x = "Month",
+    y = "Fatal Crashes (%)",
+    caption = "Source: California Highway Patrol CCRS"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    panel.grid.major.x = element_blank()
+  )
+
+ggsave(
+  "outputs/pedestrian-fatal-percentage-monthly.png",
+  plot = p7,
+  width = 10,
+  height = 6,
+  dpi = 300
+)
+
+# Yearly fatal crash percentages
+
+p8 <- ggplot(
+  yearly_severity,
+  aes(
+    x = year,
+    y = fatal_percentage
+  )
+) +
+  geom_line(
+    color = "steelblue",
+    linewidth = 1.2
+  ) +
+  geom_point(
+    color = "darkorange",
+    size = 3
+  ) +
+  scale_x_continuous(
+    breaks = 2016:2025
+  ) +
+  scale_y_continuous(
+    labels = label_number(suffix = "%"),
+    expand = expansion(mult = c(0.05, 0.1))
+  ) +
+  labs(
+    title = "Fatal Crash Percentage Among Pedestrian-Involved Crashes",
+    subtitle = "California, 2016-2025",
+    x = "Year",
+    y = "Fatal Crashes (%)",
+    caption = "Source: California Highway Patrol CCRS"
+  ) +
+  theme_minimal(base_size = 12)
+
+ggsave(
+  "outputs/pedestrian-fatal-percentage-yearly.png",
+  plot = p8,
+  width = 10,
+  height = 6,
+  dpi = 300
+)
+
+# Total pedestrian-involved crashes by year
+
+p9 <- ggplot(
+  yearly_severity,
+  aes(
+    x = year,
+    y = total_pedestrian_crashes
+  )
+) +
+  geom_line(
+    color = "steelblue",
+    linewidth = 1.2
+  ) +
+  geom_point(
+    color = "darkorange",
+    size = 3
+  ) +
+  scale_x_continuous(
+    breaks = 2016:2025
+  ) +
+  scale_y_continuous(
+    labels = comma,
+    expand = expansion(mult = c(0.05, 0.1))
+  ) +
+  labs(
+    title = "Total Pedestrian-Involved Crashes by Year",
+    subtitle = "California, 2016-2025",
+    x = "Year",
+    y = "Number of Pedestrian-Involved Crashes",
+    caption = "Source: California Highway Patrol CCRS"
+  ) +
+  theme_minimal(base_size = 12)
+
+ggsave(
+  "outputs/pedestrian-crashes-yearly.png",
+  plot = p9,
+  width = 10,
+  height = 6,
+  dpi = 300
+)
