@@ -630,6 +630,200 @@ pedestrians |>
   ) |>
   print(n = Inf, width = Inf)
 
+# Prepare crash-level information for joining
+
+crashes_for_join <- crashes |>
+  transmute(
+    CollisionId = as.character(collision_id),
+    crash_source_year = source_year,
+    crash_date,
+    crash_date_time,
+    year,
+    month,
+    month_name,
+    city_name,
+    county_code,
+    collision_type_description,
+    motor_vehicle_involved_with_desc,
+    number_injured,
+    number_killed,
+    lighting_description,
+    weather_1,
+    weather_2,
+    latitude,
+    longitude,
+    matched_crash = TRUE
+  )
+
+# Attach crash-level information to pedestrian records
+
+pedestrians <- pedestrians |>
+  left_join(
+    crashes_for_join,
+    by = "CollisionId",
+    relationship = "many-to-one",
+    na_matches = "never"
+  ) |>
+  mutate(
+    matched_crash = coalesce(matched_crash, FALSE)
+  )
+
+stopifnot(
+  nrow(pedestrians) == nrow(pedestrian_parties)
+)
+
+stopifnot(
+  n_distinct(pedestrians$PartyId) == nrow(pedestrians)
+)
+# Validate pedestrian-to-crash matching
+
+crash_matching_summary <- pedestrians |>
+  summarise(
+    total_pedestrians = n(),
+    matched_crashes = sum(matched_crash),
+    unmatched_crashes = sum(!matched_crash),
+    pct_matched = 100 * mean(matched_crash),
+
+    known_age_and_date = sum(
+      !is.na(age_final) & !is.na(crash_date)
+    )
+  )
+
+print(crash_matching_summary, width = Inf)
+# Check year agreement across datasets
+
+pedestrians |>
+  filter(matched_crash) |>
+  summarise(
+    source_year_mismatches = sum(
+      source_year != crash_source_year,
+      na.rm = TRUE
+    ),
+
+    crash_year_mismatches = sum(
+      source_year != year,
+      na.rm = TRUE
+    )
+  ) |>
+  print(width = Inf)
+# Create temporal variables for pedestrian analysis
+
+pedestrians <- pedestrians |>
+  mutate(
+    day = day(crash_date),
+
+    weekday = wday(
+      crash_date,
+      label = TRUE,
+      abbr = TRUE
+    ),
+
+    hour = hour(crash_date_time),
+
+    october = month == 10,
+
+    halloween = month == 10 & day == 31,
+
+    time_period = case_when(
+      is.na(hour) ~ NA_character_,
+      hour >= 18 | hour < 6 ~ "Nighttime",
+      TRUE ~ "Daytime"
+    ),
+
+    under_18 = age_final < 18
+  )
+pedestrians |>
+  count(october, halloween) |>
+  print()
+
+pedestrians |>
+  count(time_period) |>
+  print()
+
+pedestrians |>
+  count(lighting_description, sort = TRUE) |>
+  print(n = Inf)
+
+# match historical and newer injury classifications
+
+pedestrians <- pedestrians |>
+  mutate(
+    injury_severity = case_when(
+      injury_code == "Fatal" ~ "Fatal",
+
+      injury_code %in% c(
+        "SevereInactive",
+        "SuspectSerious"
+      ) ~ "Serious",
+
+      injury_code %in% c(
+        "OtherVisibleInactive",
+        "SuspectMinor"
+      ) ~ "Minor",
+
+      injury_code %in% c(
+        "ComplaintOfPainInactive",
+        "PossibleInjury"
+      ) ~ "Possible",
+
+      TRUE ~ NA_character_
+    ),
+
+    injury_severity = factor(
+      injury_severity,
+      levels = c(
+        "Possible",
+        "Minor",
+        "Serious",
+        "Fatal"
+      ),
+      ordered = TRUE
+    )
+  )
+pedestrians |>
+  count(injury_code, injury_severity) |>
+  print(n = Inf, width = Inf)
+
+pedestrians |>
+  count(match_status, injury_severity) |>
+  print(n = Inf, width = Inf)
+# Examine age missingness by month
+
+age_missing_by_month <- pedestrians |>
+  filter(
+    matched_crash,
+    between(year, 2016, 2025)
+  ) |>
+  group_by(month, month_name) |>
+  summarise(
+    total_pedestrians = n(),
+    known_age = sum(!is.na(age_final)),
+    missing_age = sum(is.na(age_final)),
+    pct_missing_age = 100 * mean(is.na(age_final)),
+    .groups = "drop"
+  ) |>
+  arrange(month)
+
+print(age_missing_by_month, n = Inf, width = Inf)
+# Examine age missingness on Halloween
+
+age_missing_halloween <- pedestrians |>
+  filter(
+    matched_crash,
+    between(year, 2016, 2025),
+    october
+  ) |>
+  group_by(halloween) |>
+  summarise(
+    total_pedestrians = n(),
+    known_age = sum(!is.na(age_final)),
+    missing_age = sum(is.na(age_final)),
+    pct_missing_age = 100 * mean(is.na(age_final)),
+    .groups = "drop"
+  )
+
+print(age_missing_halloween, width = Inf)
+
 # Save pedestrian matching and age recovery summaries
 
 write_csv(
@@ -665,4 +859,28 @@ write_csv(
 write_csv(
   final_age_by_year,
   "outputs/tables/pedestrian-final-age-by-year.csv"
+)
+
+# Save final pedestrian-level dataset
+
+saveRDS(
+  pedestrians,
+  "data/processed/pedestrians_combined.rds"
+)
+
+# Save final validation summaries
+
+write_csv(
+  crash_matching_summary,
+  "outputs/tables/pedestrian-crash-matching.csv"
+)
+
+write_csv(
+  age_missing_by_month,
+  "outputs/tables/pedestrian-age-missing-by-month.csv"
+)
+
+write_csv(
+  age_missing_halloween,
+  "outputs/tables/pedestrian-age-missing-halloween.csv"
 )
